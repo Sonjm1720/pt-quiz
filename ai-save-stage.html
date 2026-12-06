@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>PT AI 작업공간 저장 시험 v23</title>
+<title>PT AI 학습</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#1b2330;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:#1d2433;overflow:hidden;touch-action:manipulation}
@@ -208,7 +208,7 @@ table.stbl th{background:#eef1f8;font-weight:700}
 <!-- 홈 -->
 <div class="screen center" id="s-home">
   <div class="sub" id="home-id"></div>
-  <h1 style="margin-bottom:calc(var(--u)*3)">AI 작업공간 저장 시험 v23</h1>
+  <h1 style="margin-bottom:calc(var(--u)*3)">AI 학습</h1>
   <div id="home-resume" class="card" style="display:none;margin-bottom:calc(var(--u)*2.4)">
     <div style="font-weight:800" id="home-resume-t"></div>
     <div class="row" style="margin-top:calc(var(--u)*1.2)"><button class="ok" id="resume-go">이어서 풀기</button><button class="sec" id="resume-drop">이 시험 포기</button></div>
@@ -343,21 +343,7 @@ table.stbl th{background:#eef1f8;font-weight:700}
 <div class="ov modal" id="modal"><div class="box"><p id="modal-t"></p><div class="row" id="modal-b"></div></div></div>
 </div></div>
 
-<script>
-// 이 파일은 Firebase 프로젝트 "pt-exam-87045"의 연결 정보입니다.
-// (이 값들은 비밀번호가 아니라 프로젝트 주소표여서 공개되어도 괜찮습니다.)
-window.FIREBASE_CONFIG = {
-  apiKey: "AIzaSyB-yFgvL_k4aecu9va58P1YAhmYY4uWGY8",
-  authDomain: "pt-exam-87045.firebaseapp.com",
-  projectId: "pt-exam-87045",
-  storageBucket: "pt-exam-87045.firebasestorage.app",
-  messagingSenderId: "233686334874",
-  appId: "1:233686334874:web:da6884c9f3ebff23c60e23"
-};
-window.ADMIN_SID = '';                 // 관리자 학번
-window.EMAIL_DOMAIN = "ptquiz.example.com";   // 학번 뒤에 자동으로 붙는 가짜 이메일 도메인 (바꾸지 마세요)
-
-</script>
+<script src="firebase-config.js"></script>
 <script>
 window.PT_AI_CONFIG=Object.freeze({enabled:true,workerURL:'https://pt-ai-test.kcodi0508.workers.dev/'});
 </script>
@@ -520,9 +506,9 @@ async function ensureQuestions(){
 
 /* ---------- 로그인 ---------- */
 async function enter(s){
-  sid=s; E=null; choice=null; Q=[]; X=null; U=null; syncOK=false; loading('AI 저장 시험 연결 중…');
-  try {const data=await T(DB.getQuestions(),40000); if(!data||data.items?.length!==1540)throw Error('문제 원본 1540개 불일치');setQ(data);const recs=await T(DB.getRecords(s),40000);if(DB.currentSid()!==s)throw Error('계정 변경');U={...fresh(),records:recs};syncOK=true;showHome();}
-  catch(e){await DB.signOut().catch(()=>{});sid=null;U=null;Q=[];X=null;syncOK=false;show('s-login');$('login-err').textContent='읽기 연결 실패: '+String(e.code||e.message||'알 수 없는 오류');}
+  sid=s; E=null; choice=null; Q=[]; X=null; U=null; syncOK=false; loading('AI 학습 기록 불러오는 중…');
+  try {const data=await T(DB.getQuestions(),40000); if(!data||data.items?.length!==1540)throw Error('문제 원본 1540개 불일치');setQ(data);const recs=await T(DB.getRecords(s),40000);if(DB.currentSid()!==s)throw Error('계정 변경');U={...fresh(),records:recs};syncOK=true;showHome();$('h-ai').click();}
+  catch(e){sid=null;U=null;Q=[];X=null;syncOK=false;show('s-login');$('login-err').textContent='읽기 연결 실패: '+String(e.code||e.message||'알 수 없는 오류');}
 }
 function authError(e){
   const c=(e&&e.code)||'';
@@ -1007,7 +993,7 @@ $('adm-dl').onclick=()=>{ const t=$('adm-out').value; if(!t){ adminLog('먼저 "
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([t],{type:'application/json'})); a.download='ptquiz_backup_'+nowIso().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); };
 
 /* ---------- 흐름 ---------- */
-function showHome(){E=null;show('s-home');$('home-id').textContent='본인 계정 · AI 저장 검증';$('home-note').textContent='기존 시험·계정 기록을 변경하지 않습니다. AI 작업공간에만 직접 저장할 수 있습니다.';aiHomeState();}
+function showHome(){E=null;show('s-home');$('home-id').textContent='본인 계정 · AI 학습';$('home-note').textContent='국가고시와 모의시험 기록을 불러옵니다.';aiHomeState();}
 function startNew(period,real){
   const go=()=>{ U.exam=null; startExam(real?buildReal(real,period):buildExam(period)); };
   if(U.exam){ modal('진행 중인 시험이 있습니다.\n새로 시작하면 진행 중인 시험은 사라집니다.',[['취소','sec'],['새로 시작','warn',go]]); }
@@ -1176,32 +1162,19 @@ $('adm-echk').onclick=async()=>{ try{ const m=await T(DB.getExplMeta(),15000); a
 async function makeFirebaseDB(cfg){
  const base='https://www.gstatic.com/firebasejs/10.14.1/';
  const [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
- const app=A.initializeApp(cfg,'pt-ai-readonly-stage-v22'), auth=Au.initializeAuth(app,{persistence:Au.inMemoryPersistence}), fs=F.initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
+ const app=A.initializeApp(cfg), auth=Au.getAuth(app), fs=F.initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
  const get=(...p)=>F.getDocFromServer(F.doc(fs,...p)); const subjects=['기초','진단평가','중재','법규'];
  function owner(s){const u=auth.currentUser;if(!u?.uid||u.email!==s+'@'+DOMAIN)throw Error('OWNER_REQUIRED');return u.uid;}
  const ownerTag=async s=>{const uid=owner(s);const a=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pt-ai-readonly-stage-v22\0'+uid));if(owner(s)!==uid)throw Error('ACCOUNT_CHANGED');return Array.from(new Uint8Array(a),v=>v.toString(16).padStart(2,'0')).join('');};
  const workspace=createWorkspaceStore({F,fs,auth,domain:DOMAIN});
- return {ready:Promise.resolve(),currentSid(){const u=auth.currentUser;return u?.email?.endsWith('@'+DOMAIN)?u.email.split('@')[0]:null;},signIn:(s,pw)=>Au.signInWithEmailAndPassword(auth,s+'@'+DOMAIN,pw),signOut:()=>Au.signOut(auth),watchAiOwner:fn=>Au.onAuthStateChanged(auth,u=>fn(u?.email||null)),
+ return {ready:auth.authStateReady(),currentSid(){const u=auth.currentUser;return u?.email?.endsWith('@'+DOMAIN)?u.email.split('@')[0]:null;},signIn:(s,pw)=>Au.signInWithEmailAndPassword(auth,s+'@'+DOMAIN,pw),signOut:()=>Au.signOut(auth),watchAiOwner:fn=>Au.onAuthStateChanged(auth,u=>fn(u?.email||null)),
  async getQuestions(){const meta=await get('questions','meta');if(!meta.exists())throw Error('QUESTIONS_MISSING');const items=[];for(const s of subjects){const d=await get('questions',s);if(d.exists())items.push(...d.data().items);}const q=await get('questions','quota');return {version:meta.data().version,items,quota:q.data().rows};},
  async getExpl(){const meta=await get('questions','expl_meta');if(!meta.exists())throw Error('EXPLANATIONS_MISSING');const items={};for(const s of subjects){const d=await get('questions','expl_'+s);if(d.exists())for(const {id,...v} of d.data().items)items[id]=v;}return {version:meta.data().version,items};},
  async getRecords(s){const uid=owner(s);const r=await F.getDocsFromServer(F.collection(fs,'users',s,'records'));if(owner(s)!==uid)throw Error('ACCOUNT_CHANGED');return r.docs.map(d=>d.data());},
  aiWorkspace:Object.freeze({ownerTag,load:workspace.load,save:workspace.save})
  };
 }
-(async function init(){
-  fitRetry();
-  try{
-    if(window.__DBIMPL){ DB=window.__DBIMPL; }
-    else{
-      const cfg=window.FIREBASE_CONFIG;
-      if(!cfg||!cfg.apiKey||String(cfg.apiKey).startsWith('여기에')){ $('login-err').textContent='firebase-config.js 설정이 아직 되어 있지 않습니다. 안내서(SETUP.md)를 따라 설정해 주세요.'; $('login-go').disabled=true; return; }
-      loading('연결하는 중…'); DB=await makeFirebaseDB(cfg);
-    }
-    await T(DB.ready,10000).catch(()=>{});
-    const cur=DB.currentSid&&DB.currentSid();
-    if(cur&&/^[0-9]{7}$/.test(cur)){ await enter(cur); } else show('s-login');
-  }catch(e){ show('s-login'); $('login-err').textContent='서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'; }
-})();
+
 function fitRetry(){ fit(); }
 
 for(const id of ['h-exam','h-real','h-quiz','h-rec','h-pw','h-admin','resume-go','resume-drop']){const b=$(id);b.disabled=true;b.onclick=null;}
@@ -1248,13 +1221,28 @@ function aiGuard(channel=aiChannel){if(!aiFrame||!aiChannel||channel!==aiChannel
 function aiClose(){if(aiUnwatch){aiUnwatch();aiUnwatch=null;}aiChannel=null;aiAccount=null;aiRevision=null;aiBusy=false;if(aiFrame){aiFrame.remove();aiFrame=null;}}
 function aiHomeState(){const b=$('h-ai');b.hidden=!aiAvailable();b.disabled=!aiOwner()||Q.length!==1540;}
 $('h-ai').onclick=()=>{if(aiBusy||!aiAvailable()||!aiOwner()||Q.length!==1540)return;aiClose();aiAccount=sid;aiChannel=crypto.randomUUID();const u=aiEndpoint();const f=document.createElement('iframe');f.title='AI 개인 맞춤 학습';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');f.src=u.href;$('ai-frame-container').append(f);aiFrame=f;show('s-ai');if(DB.watchAiOwner){aiUnwatch=DB.watchAiOwner(email=>{if(aiFrame&&email!==aiAccount+'@'+DOMAIN){aiClose();show('s-login');}});}$('ai-host-status').textContent='AI 학습 화면 연결 중…';};
-$('ai-back').onclick=()=>{if(aiBusy){$('ai-host-status').textContent='저장 또는 읽기 요청이 진행 중입니다. 중복 요청은 하지 않습니다.';return;}if(!confirm('AI 학습 화면을 닫을까요? 저장하지 않은 AI 작업공간은 유실될 수 있습니다.'))return;aiClose();showHome();};
+$('ai-back').onclick=()=>{if(aiBusy){$('ai-host-status').textContent='저장 또는 읽기 요청이 진행 중입니다. 중복 요청은 하지 않습니다.';return;}if(!confirm('AI 학습 화면을 닫을까요? 저장하지 않은 AI 작업공간은 유실될 수 있습니다.'))return;aiClose();location.assign('./');};
 function aiReply(m){aiFrame.contentWindow.postMessage(m,aiEndpoint().origin);}
 function aiRecordExports(){const prior=recTab;try{recTab='real';const a=buildAiExport();recTab='mock';const b=buildAiExport();return [a,b];}finally{recTab=prior;}}
-window.addEventListener('message',async ev=>{const ep=aiEndpoint();if(!ep||!aiFrame||ev.origin!==ep.origin||ev.source!==aiFrame.contentWindow||!ev.data||ev.data.protocol!=='pt-ai-bridge-1')return;const m=ev.data,channel=aiChannel;try{aiGuard(channel);if(m.type==='ready'){aiReply({protocol:'pt-ai-bridge-1',type:'hello',channel});$('ai-host-status').textContent='AI 학습 연결됨 · 원본 및 작업공간은 화면에서 직접 불러오기';return;}if(m.channel!==channel||!['load','save'].includes(m.type)||typeof m.requestId!=='string'||m.requestId.length>80)return;if(aiBusy){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:'BUSY'});return;}aiBusy=true;try{let data;if(m.type==='load'){if(!syncOK)throw Error('EXAM_SYNC_REQUIRED');if(!await ensureExpl())throw Error('EXPLANATIONS_UNAVAILABLE');aiGuard(channel);const ownerTag=await DB.aiWorkspace.ownerTag(aiAccount);aiGuard(channel);const loaded=await DB.aiWorkspace.load(aiAccount);aiGuard(channel);aiRevision=loaded.revision;data={questions:{items:clean(Q)},explanations:{items:clean(X)},records:aiRecordExports(),snapshot:loaded.snapshot,revision:loaded.revision,ownerTag,cloudWritable:true};}else{if(aiRevision===null)throw Error('LOAD_FIRST');aiGuard(channel);const saved=await DB.aiWorkspace.save(aiAccount,m.snapshot,aiRevision);aiGuard(channel);aiRevision=saved.revision;data={revision:saved.revision,unchanged:saved.unchanged};}aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:true,data});}catch(e){if(aiChannel===channel&&aiFrame){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:String(e?.code||e?.message||'AI_REQUEST_FAILED').slice(0,120)});}}finally{if(aiChannel===channel)aiBusy=false;}}catch{aiClose();}});
+window.addEventListener('message',async ev=>{const ep=aiEndpoint();if(!ep||!aiFrame||ev.origin!==ep.origin||ev.source!==aiFrame.contentWindow||!ev.data||ev.data.protocol!=='pt-ai-bridge-1')return;const m=ev.data,channel=aiChannel;try{aiGuard(channel);if(m.type==='ready'){aiReply({protocol:'pt-ai-bridge-1',type:'hello',channel});$('ai-host-status').textContent='AI 학습 연결됨 · 본인 기록 불러오는 중';return;}if(m.channel!==channel||!['load','save'].includes(m.type)||typeof m.requestId!=='string'||m.requestId.length>80)return;if(aiBusy){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:'BUSY'});return;}aiBusy=true;try{let data;if(m.type==='load'){if(!syncOK)throw Error('EXAM_SYNC_REQUIRED');if(!await ensureExpl())throw Error('EXPLANATIONS_UNAVAILABLE');aiGuard(channel);const ownerTag=await DB.aiWorkspace.ownerTag(aiAccount);aiGuard(channel);const loaded=await DB.aiWorkspace.load(aiAccount);aiGuard(channel);aiRevision=loaded.revision;data={questions:{items:clean(Q)},explanations:{items:clean(X)},records:aiRecordExports(),snapshot:loaded.snapshot,revision:loaded.revision,ownerTag,cloudWritable:true};}else{if(aiRevision===null)throw Error('LOAD_FIRST');aiGuard(channel);const saved=await DB.aiWorkspace.save(aiAccount,m.snapshot,aiRevision);aiGuard(channel);aiRevision=saved.revision;data={revision:saved.revision,unchanged:saved.unchanged};}aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:true,data});}catch(e){if(aiChannel===channel&&aiFrame){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:String(e?.code||e?.message||'AI_REQUEST_FAILED').slice(0,120)});}}finally{if(aiChannel===channel)aiBusy=false;}}catch{aiClose();}});
 
 if(curScreen==='s-home')aiHomeState();
 
+
+(async function init(){
+  fitRetry();
+  try{
+    if(window.__DBIMPL){ DB=window.__DBIMPL; }
+    else{
+      const cfg=window.FIREBASE_CONFIG;
+      if(!cfg||!cfg.apiKey||String(cfg.apiKey).startsWith('여기에')){ $('login-err').textContent='firebase-config.js 설정이 아직 되어 있지 않습니다. 안내서(SETUP.md)를 따라 설정해 주세요.'; $('login-go').disabled=true; return; }
+      loading('연결하는 중…'); DB=await makeFirebaseDB(cfg);
+    }
+    await T(DB.ready,10000).catch(()=>{});
+    const cur=DB.currentSid&&DB.currentSid();
+    if(cur&&/^[0-9]{7}$/.test(cur)){ await enter(cur); } else show('s-login');
+  }catch(e){ show('s-login'); $('login-err').textContent='서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'; }
+})();
 </script>
 </body>
 </html>
