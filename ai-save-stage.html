@@ -219,7 +219,7 @@ table.stbl th{background:#eef1f8;font-weight:700}
 </div>
 
 <!-- AI isolated screen -->
-<div class="screen" id="s-ai"><div class="top"><h2>AI 학습</h2><div class="row"><button class="sec" id="gemini-open">Gemini 키 설정</button><button class="sec" id="ai-back">홈</button></div></div><div class="note" id="ai-host-status" style="padding:8px"></div><div id="ai-frame-container" style="flex:1;min-height:0"></div></div>
+<div class="screen" id="s-ai"><div class="top"><h2>AI 학습</h2><div class="row"><button class="sec" id="gemini-open">Gemini 키 설정</button><button class="sec" id="ai-return-records" hidden>기록으로 돌아가기</button><button class="sec" id="ai-back">홈</button></div></div><div class="note" id="ai-host-status" style="padding:8px"></div><div id="ai-frame-container" style="flex:1;min-height:0"></div></div>
 <style>#ai-frame-container iframe{display:block;width:100%;height:100%;border:0}#h-ai[hidden]{display:none!important}</style>
 <!-- 비밀번호 변경 -->
 <div class="screen center" id="s-pw">
@@ -346,7 +346,7 @@ table.stbl th{background:#eef1f8;font-weight:700}
 <label for="gemini-key">Gemini API 키</label>
 <input id="gemini-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" style="display:block;width:100%;margin:8px 0">
 <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio에서 API 키 확인·만들기</a></p>
-<p>키가 없으면 AI Studio에서 ‘키 만들기’를 누르세요. 등록 시 Google에서 키 연결을 확인합니다.</p>
+<p>Google에서 연결을 확인한 후 현재 계정에 키를 저장합니다. 외부 AI 해설·문제 생성의 사용 상태는 키 등록과 별개입니다.</p>
 <div class="row"><button type="button" id="gemini-save">키 등록</button><button type="button" class="sec" id="gemini-delete">등록 키 삭제</button><button type="button" class="sec" id="gemini-close">닫기</button></div>
 </dialog>
 <div class="ov modal" id="modal"><div class="box"><p id="modal-t"></p><div class="row" id="modal-b"></div></div></div>
@@ -1237,7 +1237,7 @@ function aiOwner(){return !!sid&&!!U&&!viewing&&DB?.currentSid?.()===sid;}
 function aiGuard(channel=aiChannel){if(!aiFrame||!aiChannel||channel!==aiChannel||!aiOwner()||sid!==aiAccount||curScreen!=='s-ai')throw Error('AI_SESSION_CLOSED');}
 function aiClose(){if(aiRecordsUnwatch){aiRecordsUnwatch();aiRecordsUnwatch=null;}aiRecordsStamp=null;aiRecordSummary=null;$('gemini-key').value='';$('gemini-settings').close();if(aiUnwatch){aiUnwatch();aiUnwatch=null;}aiChannel=null;aiAccount=null;aiRevision=null;aiBusy=false;if(aiFrame){aiFrame.remove();aiFrame=null;}}
 function aiHomeState(){const b=$('h-ai');b.hidden=!aiAvailable();b.disabled=!aiOwner()||Q.length!==1540;}
-$('h-ai').onclick=()=>{if(aiBusy||!aiAvailable()||!aiOwner()||Q.length!==1540)return;aiClose();aiAccount=sid;aiChannel=crypto.randomUUID();const u=aiEndpoint();const f=document.createElement('iframe');f.title='AI 개인 맞춤 학습';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');f.src=u.href;$('ai-frame-container').append(f);aiFrame=f;show('s-ai');if(DB.watchAiOwner){aiUnwatch=DB.watchAiOwner(email=>{if(aiFrame&&email!==aiAccount+'@'+DOMAIN){aiClose();show('s-login');}});}$('ai-host-status').textContent='AI 학습 화면 연결 중…';};
+$('h-ai').onclick=()=>{if(aiBusy||!aiAvailable()||!aiOwner()||Q.length!==1540)return;aiClose();aiAccount=sid;$('ai-return-records').hidden=!recordContext36();aiChannel=crypto.randomUUID();const u=aiEndpoint();const f=document.createElement('iframe');f.title='AI 개인 맞춤 학습';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');f.src=u.href;$('ai-frame-container').append(f);aiFrame=f;show('s-ai');if(DB.watchAiOwner){aiUnwatch=DB.watchAiOwner(email=>{if(aiFrame&&email!==aiAccount+'@'+DOMAIN){aiClose();show('s-login');}});}$('ai-host-status').textContent='AI 학습 화면 연결 중…';};
 $('ai-back').onclick=()=>{if(aiBusy){$('ai-host-status').textContent='저장 또는 읽기 요청이 진행 중입니다. 중복 요청은 하지 않습니다.';return;}if(!confirm('AI 학습 화면을 닫을까요? 저장하지 않은 AI 작업공간은 유실될 수 있습니다.'))return;aiClose();location.assign('./');};
 function aiReply(m){aiFrame.contentWindow.postMessage(m,aiEndpoint().origin);}
 function startWatchingAiRecords(channel){
@@ -1258,7 +1258,15 @@ function startWatchingAiRecords(channel){
 }
 
 let geminiPending=false;
-const keyMessages={KEY_STORE_UNAVAILABLE:'키 등록 저장소를 준비 중입니다.',KEY_INVALID:'키 입력값을 확인해 주세요.',KEY_GOOGLE_REJECTED:'Google이 이 키를 거부했습니다. AI Studio에서 키가 활성 상태인지 확인해 주세요.',KEY_GOOGLE_PERMISSION:'Google이 이 서버의 Gemini API 접근을 허용하지 않았습니다. 키 제한과 프로젝트의 Gemini API 사용 설정을 확인해 주세요.',KEY_GOOGLE_RATE_LIMIT:'Google 요청 한도에 도달했습니다. 잠시 뒤 다시 시도해 주세요.',KEY_VERIFY_UNAVAILABLE:'Google 연결 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.',AUTH_REQUIRED:'로그인 세션을 다시 확인해 주세요.',KEY_WRITE_FAILED:'키를 저장하지 못했습니다. 다시 시도해 주세요.'};
+let recordReturn36=null;
+if(new URLSearchParams(location.search).get('from')==='records'){
+ try{const saved=JSON.parse(sessionStorage.getItem('pt-ai-record-return'));if(saved?.at&&Date.now()-saved.at<86400000)recordReturn36=saved;}catch{}
+}
+function recordContext36(){
+ return recordReturn36?.owner===aiAccount?recordReturn36.search:null;
+}
+$('ai-return-records').onclick=()=>{if(aiFrame&&aiOwner())aiReply({protocol:'pt-ai-bridge-1',type:'leave-records',channel:aiChannel});};
+const keyMessages={KEY_STORE_UNAVAILABLE:'키 등록 저장소를 준비 중입니다.',KEY_INVALID:'키 입력값을 확인해 주세요.',KEY_GOOGLE_REJECTED:'Google이 이 키를 거부했습니다. AI Studio에서 키가 활성 상태인지 확인해 주세요.',KEY_GOOGLE_PERMISSION:'Google이 이 서버의 Gemini API 접근을 허용하지 않았습니다. 키 제한과 프로젝트의 Gemini API 사용 설정을 확인해 주세요.',KEY_GOOGLE_RATE_LIMIT:'Google 요청 한도에 도달했습니다. 잠시 뒤 다시 시도해 주세요.',KEY_VERIFY_UNAVAILABLE:'키 등록 서버의 응답을 읽을 수 없습니다.',KEY_GOOGLE_TIMEOUT:'Google의 검증 응답 시간이 초과됐습니다.',KEY_GOOGLE_NETWORK:'키 등록 서버가 Google에 연결하지 못했습니다.',KEY_GOOGLE_UPSTREAM:'Google 검증 서버가 요청을 완료하지 못했습니다.',AUTH_REQUIRED:'로그인 세션을 다시 확인해 주세요.',KEY_WRITE_FAILED:'키를 저장하지 못했습니다. 다시 시도해 주세요.'};
 async function geminiSettings(method,key){
  if(geminiPending)return;
  const channel=aiChannel,status=$('gemini-settings-status');
@@ -1273,9 +1281,9 @@ async function geminiSettings(method,key){
   const response=await fetch(new URL('/gemini-key',aiEndpoint()),{method,headers:{Authorization:'Bearer '+token,...(method==='PUT'?{'Content-Type':'application/json'}:{})},...(method==='PUT'?{body:JSON.stringify({key})}:{})});
   const result=await response.json().catch(()=>null);
   if(!result)throw Error('KEY_VERIFY_UNAVAILABLE');
-  if(!response.ok||!result.ok)throw Error(result.code);
+  if(!response.ok||!result.ok){const error=new Error(result.code);if(Number.isInteger(result.providerStatus))error.providerStatus=result.providerStatus;throw error;}
   if(aiChannel===channel)status.textContent=result.registered?'개인 키가 등록되어 있습니다.':'등록된 개인 키가 없습니다.';
- }catch(e){if(aiChannel===channel)status.textContent=keyMessages[e.message]||'키 등록 상태를 확인하지 못했습니다.';}
+ }catch(e){if(aiChannel===channel)status.textContent=(keyMessages[e.message]||'키 등록 상태를 확인하지 못했습니다.')+(e.providerStatus?' (HTTP '+e.providerStatus+')':'');}
  finally{geminiPending=false;controls.forEach(el=>el.disabled=false);}
 }
 $('gemini-open').onclick=()=>{if(!$('gemini-settings').open)$('gemini-settings').showModal();geminiSettings('GET');};
@@ -1299,7 +1307,7 @@ function showAppliedRecords(counts){
  const latest=last?' · 최근 국시 '+last.examRound+'회 '+last.period+'교시 '+last.correct+'/'+last.totalQuestions:'';
  $('ai-host-status').textContent='국가고시 '+national.sessions+'회차 · 문항 응답 '+counts[0]+'건 | 모의시험 '+mock.sessions+'회차 · 문항 응답 '+counts[1]+'건'+latest;
 }
-window.addEventListener('message',async ev=>{const ep=aiEndpoint();if(!ep||!aiFrame||ev.origin!==ep.origin||ev.source!==aiFrame.contentWindow||!ev.data||ev.data.protocol!=='pt-ai-bridge-1')return;const m=ev.data,channel=aiChannel;try{aiGuard(channel);if(m.type==='ready'){aiReply({protocol:'pt-ai-bridge-1',type:'hello',channel});$('ai-host-status').textContent='AI 학습 연결됨 · 본인 기록 불러오는 중';return;}if(m.channel===channel&&m.type==='records-applied'){showAppliedRecords(m.counts);return;}if(m.channel===channel&&m.type==='records-failed'){$('ai-host-status').textContent='시험 기록을 AI 학습에 반영하지 못했습니다. 아래 연결 상태를 확인해 주세요.';return;}if(m.channel!==channel||!['load','save'].includes(m.type)||typeof m.requestId!=='string'||m.requestId.length>80)return;if(aiBusy){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:'BUSY'});return;}aiBusy=true;try{let data;if(m.type==='load'){if(!syncOK)throw Error('EXAM_SYNC_REQUIRED');if(!await ensureExpl())throw Error('EXPLANATIONS_UNAVAILABLE');aiGuard(channel);const ownerTag=await DB.aiWorkspace.ownerTag(aiAccount);aiGuard(channel);const loaded=await DB.aiWorkspace.load(aiAccount);aiGuard(channel);aiRevision=loaded.revision;data={questions:{items:clean(Q)},explanations:{items:clean(X)},records:aiRecordExports(),snapshot:loaded.snapshot,revision:loaded.revision,ownerTag,cloudWritable:true};}else{if(aiRevision===null)throw Error('LOAD_FIRST');aiGuard(channel);const saved=await DB.aiWorkspace.save(aiAccount,m.snapshot,aiRevision);aiGuard(channel);aiRevision=saved.revision;data={revision:saved.revision,unchanged:saved.unchanged};}aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:true,data});if(m.type==='load')startWatchingAiRecords(channel);}catch(e){if(aiChannel===channel&&aiFrame){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:String(e?.code||e?.message||'AI_REQUEST_FAILED').slice(0,120)});}}finally{if(aiChannel===channel)aiBusy=false;}}catch{aiClose();}});
+window.addEventListener('message',async ev=>{const ep=aiEndpoint();if(!ep||!aiFrame||ev.origin!==ep.origin||ev.source!==aiFrame.contentWindow||!ev.data||ev.data.protocol!=='pt-ai-bridge-1')return;const m=ev.data,channel=aiChannel;try{aiGuard(channel);if(m.type==='ready'){aiReply({protocol:'pt-ai-bridge-1',type:'hello',channel});$('ai-host-status').textContent='AI 학습 연결됨 · 본인 기록 불러오는 중';return;}if(m.channel===channel&&m.type==='leave-ready'&&recordContext36()){aiClose();location.assign('./?from=ai-records');return;}if(m.channel===channel&&m.type==='leave-blocked'){$('ai-host-status').textContent='처리 중인 요청이 끝난 뒤 기록으로 돌아갈 수 있습니다.';return;}if(m.channel===channel&&m.type==='records-applied'){showAppliedRecords(m.counts);return;}if(m.channel===channel&&m.type==='records-failed'){$('ai-host-status').textContent='시험 기록을 AI 학습에 반영하지 못했습니다. 아래 연결 상태를 확인해 주세요.';return;}if(m.channel!==channel||!['load','save'].includes(m.type)||typeof m.requestId!=='string'||m.requestId.length>80)return;if(aiBusy){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:'BUSY'});return;}aiBusy=true;try{let data;if(m.type==='load'){if(!syncOK)throw Error('EXAM_SYNC_REQUIRED');if(!await ensureExpl())throw Error('EXPLANATIONS_UNAVAILABLE');aiGuard(channel);const ownerTag=await DB.aiWorkspace.ownerTag(aiAccount);aiGuard(channel);const loaded=await DB.aiWorkspace.load(aiAccount);aiGuard(channel);aiRevision=loaded.revision;data={questions:{items:clean(Q)},explanations:{items:clean(X)},records:aiRecordExports(),snapshot:loaded.snapshot,revision:loaded.revision,ownerTag,recordSearch:recordContext36(),cloudWritable:true};}else{if(aiRevision===null)throw Error('LOAD_FIRST');aiGuard(channel);const saved=await DB.aiWorkspace.save(aiAccount,m.snapshot,aiRevision);aiGuard(channel);aiRevision=saved.revision;data={revision:saved.revision,unchanged:saved.unchanged};}aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:true,data});if(m.type==='load')startWatchingAiRecords(channel);}catch(e){if(aiChannel===channel&&aiFrame){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:String(e?.code||e?.message||'AI_REQUEST_FAILED').slice(0,120)});}}finally{if(aiChannel===channel)aiBusy=false;}}catch{aiClose();}});
 
 if(curScreen==='s-home')aiHomeState();
 

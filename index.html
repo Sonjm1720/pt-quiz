@@ -342,5 +342,68 @@ table.stbl th{background:#eef1f8;font-weight:700}
 
 <script src="firebase-config.js"></script>
 <script src="app.js"></script>
+<script>
+// This script shares the existing record page's navigation state.
+(() => {
+ const body=document.getElementById('rec-body');
+ if(!body||typeof showRecords!=='function'||typeof renderRecords!=='function')return;
+ const storageKey='pt-ai-record-return';
+ const host=document.getElementById('rec-btns');
+ const updateLink=()=>{
+  let button=document.getElementById('record-ai-search');
+  if(viewing||recView!=='wrong'||!sid){button?.remove();return;}
+  if(button)return;
+  button=document.createElement('button');
+  button.id='record-ai-search';
+  button.className='sec';
+  button.textContent='기출 직접 검색';
+  button.onclick=()=>{
+   const selected=selRecs();
+   const single=selected.length===1?selected[0]:cellState&&selected.find(r=>String(r.no)===cellState.col);
+   const recordState={
+    owner:sid,at:Date.now(),tab:recTab,numbers:wSel===null?null:[...wSel],wrongMode,
+    cell:cellState,open:accOpen,scroll:body.scrollTop,horizontal:body.querySelector('.accwrap')?.scrollLeft||0,accScroll,
+    search:{round:single?.real||null,period:single?.period||null,field:cellState?.key||''}
+   };
+   try{
+    sessionStorage.setItem(storageKey,JSON.stringify(recordState));
+    location.assign('./ai-save-stage.html?from=records');
+   }catch{location.assign('./ai-save-stage.html');}
+  };
+  host.append(button);
+ };
+ const previousRender=renderRecords;
+ renderRecords=function(){const output=previousRender();updateLink();return output;};
+ new MutationObserver(updateLink).observe(body,{childList:true});
+ if(new URLSearchParams(location.search).get('from')!=='ai-records')return;
+ const restore=()=>{
+  if(!document.getElementById('s-home').classList.contains('on')||!sid)return;
+  let saved;
+  try{saved=JSON.parse(sessionStorage.getItem(storageKey));sessionStorage.removeItem(storageKey);}catch{}
+  window.history.replaceState(null,'',location.pathname);
+  if(!saved||saved.owner!==sid||viewing||Date.now()-saved.at>86400000)return;
+  recTab=saved.tab==='real'?'real':'mock';
+  showRecords();
+  recView='wrong';
+  const records=RS();
+  wSel=Array.isArray(saved.numbers)?new Set(saved.numbers.filter(no=>records.some(r=>r.no===no))):null;
+  const validCell=saved.cell&&(saved.cell.col==='all'||records.some(r=>String(r.no)===saved.cell.col));
+  cellState=validCell?saved.cell:null;
+  wrongMode=saved.wrongMode;
+  accOpen=saved.open||{};
+  accScroll=saved.accScroll||0;
+  renderRecords();
+  requestAnimationFrame(()=>{
+   body.scrollTop=saved.scroll||0;
+   const wrap=body.querySelector('.accwrap');
+   if(wrap)wrap.scrollLeft=saved.horizontal||0;
+   const slider=document.getElementById('acc-slider');
+   if(slider)slider.value=wrap?.scrollLeft||0;
+  });
+ };
+ new MutationObserver(restore).observe(document.getElementById('s-home'),{attributes:true,attributeFilter:['class']});
+ restore();
+})();
+</script>
 </body>
 </html>
