@@ -1229,13 +1229,13 @@ function createWorkspaceStore({F,fs,auth,domain='ptquiz.example.com'}){
 <script>
 'use strict';
 // Independent feature. Existing exam/quiz handlers, records and credentials are not sent to the Worker.
-let aiFrame=null, aiChannel=null, aiAccount=null, aiRevision=null, aiBusy=false, aiUnwatch=null, aiRecordsUnwatch=null, aiRecordsStamp=null;
+let aiFrame=null, aiChannel=null, aiAccount=null, aiRevision=null, aiBusy=false, aiUnwatch=null, aiRecordsUnwatch=null, aiRecordsStamp=null, aiRecordSummary=null;
 const aiCfg=window.PT_AI_CONFIG;
 function aiEndpoint(){try{const u=new URL(aiCfg?.workerURL);if(u.protocol!=='https:'||u.origin===window.location?.origin||u.username||u.password||u.pathname!=='/'||u.search||u.hash)return null;return u;}catch{return null;}}
 function aiAvailable(){return aiCfg?.enabled===true&&!!aiEndpoint()&&!!DB?.aiWorkspace;}
 function aiOwner(){return !!sid&&!!U&&!viewing&&DB?.currentSid?.()===sid;}
 function aiGuard(channel=aiChannel){if(!aiFrame||!aiChannel||channel!==aiChannel||!aiOwner()||sid!==aiAccount||curScreen!=='s-ai')throw Error('AI_SESSION_CLOSED');}
-function aiClose(){if(aiRecordsUnwatch){aiRecordsUnwatch();aiRecordsUnwatch=null;}aiRecordsStamp=null;$('gemini-key').value='';$('gemini-settings').close();if(aiUnwatch){aiUnwatch();aiUnwatch=null;}aiChannel=null;aiAccount=null;aiRevision=null;aiBusy=false;if(aiFrame){aiFrame.remove();aiFrame=null;}}
+function aiClose(){if(aiRecordsUnwatch){aiRecordsUnwatch();aiRecordsUnwatch=null;}aiRecordsStamp=null;aiRecordSummary=null;$('gemini-key').value='';$('gemini-settings').close();if(aiUnwatch){aiUnwatch();aiUnwatch=null;}aiChannel=null;aiAccount=null;aiRevision=null;aiBusy=false;if(aiFrame){aiFrame.remove();aiFrame=null;}}
 function aiHomeState(){const b=$('h-ai');b.hidden=!aiAvailable();b.disabled=!aiOwner()||Q.length!==1540;}
 $('h-ai').onclick=()=>{if(aiBusy||!aiAvailable()||!aiOwner()||Q.length!==1540)return;aiClose();aiAccount=sid;aiChannel=crypto.randomUUID();const u=aiEndpoint();const f=document.createElement('iframe');f.title='AI 개인 맞춤 학습';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');f.src=u.href;$('ai-frame-container').append(f);aiFrame=f;show('s-ai');if(DB.watchAiOwner){aiUnwatch=DB.watchAiOwner(email=>{if(aiFrame&&email!==aiAccount+'@'+DOMAIN){aiClose();show('s-login');}});}$('ai-host-status').textContent='AI 학습 화면 연결 중…';};
 $('ai-back').onclick=()=>{if(aiBusy){$('ai-host-status').textContent='저장 또는 읽기 요청이 진행 중입니다. 중복 요청은 하지 않습니다.';return;}if(!confirm('AI 학습 화면을 닫을까요? 저장하지 않은 AI 작업공간은 유실될 수 있습니다.'))return;aiClose();location.assign('./');};
@@ -1250,15 +1250,15 @@ function startWatchingAiRecords(channel){
    const stamp=JSON.stringify([...records].sort((a,b)=>a.no-b.no));
    if(stamp===aiRecordsStamp)return;
    U.records=records;
-   aiReply({protocol:'pt-ai-bridge-1',type:'records-update',channel,records:aiRecordExports()});
+   const exports=aiRecordExports();
+   aiReply({protocol:'pt-ai-bridge-1',type:'records-update',channel,records:exports});
    aiRecordsStamp=stamp;
-   $('ai-host-status').textContent='국가고시·모의시험 기록 갱신됨';
   }catch{$('ai-host-status').textContent='기록 갱신 보류 · AI 학습을 다시 열면 새 기록을 읽습니다.';}
  },()=>{if(aiChannel===channel)$('ai-host-status').textContent='실시간 기록 연결이 끊겼습니다. AI 학습을 다시 열면 새 기록을 읽습니다.';});
 }
 
 let geminiPending=false;
-const keyMessages={KEY_STORE_UNAVAILABLE:'키 등록 저장소를 준비 중입니다.',KEY_INVALID:'사용할 수 없는 키입니다. AI Studio에서 다시 확인해 주세요.',KEY_VERIFY_UNAVAILABLE:'Google 연결 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.',AUTH_REQUIRED:'로그인 세션을 다시 확인해 주세요.',KEY_WRITE_FAILED:'키를 저장하지 못했습니다. 다시 시도해 주세요.'};
+const keyMessages={KEY_STORE_UNAVAILABLE:'키 등록 저장소를 준비 중입니다.',KEY_INVALID:'키 입력값을 확인해 주세요.',KEY_GOOGLE_REJECTED:'Google이 이 키를 거부했습니다. AI Studio에서 키가 활성 상태인지 확인해 주세요.',KEY_GOOGLE_PERMISSION:'Google이 이 서버의 Gemini API 접근을 허용하지 않았습니다. 키 제한과 프로젝트의 Gemini API 사용 설정을 확인해 주세요.',KEY_GOOGLE_RATE_LIMIT:'Google 요청 한도에 도달했습니다. 잠시 뒤 다시 시도해 주세요.',KEY_VERIFY_UNAVAILABLE:'Google 연결 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.',AUTH_REQUIRED:'로그인 세션을 다시 확인해 주세요.',KEY_WRITE_FAILED:'키를 저장하지 못했습니다. 다시 시도해 주세요.'};
 async function geminiSettings(method,key){
  if(geminiPending)return;
  const channel=aiChannel,status=$('gemini-settings-status');
@@ -1271,7 +1271,8 @@ async function geminiSettings(method,key){
   const token=await DB.getOwnerToken(aiAccount);
   aiGuard(channel);
   const response=await fetch(new URL('/gemini-key',aiEndpoint()),{method,headers:{Authorization:'Bearer '+token,...(method==='PUT'?{'Content-Type':'application/json'}:{})},...(method==='PUT'?{body:JSON.stringify({key})}:{})});
-  const result=await response.json();
+  const result=await response.json().catch(()=>null);
+  if(!result)throw Error('KEY_VERIFY_UNAVAILABLE');
   if(!response.ok||!result.ok)throw Error(result.code);
   if(aiChannel===channel)status.textContent=result.registered?'개인 키가 등록되어 있습니다.':'등록된 개인 키가 없습니다.';
  }catch(e){if(aiChannel===channel)status.textContent=keyMessages[e.message]||'키 등록 상태를 확인하지 못했습니다.';}
@@ -1283,8 +1284,22 @@ $('gemini-delete').onclick=()=>{if(confirm('이 사이트에 등록된 개인 Ge
 $('gemini-close').onclick=()=>$('gemini-settings').close();
 $('gemini-settings').addEventListener('close',()=>{$('gemini-key').value='';});
 
-function aiRecordExports(){const prior=recTab;try{recTab='real';const a=buildAiExport();recTab='mock';const b=buildAiExport();return [a,b];}finally{recTab=prior;}}
-window.addEventListener('message',async ev=>{const ep=aiEndpoint();if(!ep||!aiFrame||ev.origin!==ep.origin||ev.source!==aiFrame.contentWindow||!ev.data||ev.data.protocol!=='pt-ai-bridge-1')return;const m=ev.data,channel=aiChannel;try{aiGuard(channel);if(m.type==='ready'){aiReply({protocol:'pt-ai-bridge-1',type:'hello',channel});$('ai-host-status').textContent='AI 학습 연결됨 · 본인 기록 불러오는 중';return;}if(m.channel!==channel||!['load','save'].includes(m.type)||typeof m.requestId!=='string'||m.requestId.length>80)return;if(aiBusy){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:'BUSY'});return;}aiBusy=true;try{let data;if(m.type==='load'){if(!syncOK)throw Error('EXAM_SYNC_REQUIRED');if(!await ensureExpl())throw Error('EXPLANATIONS_UNAVAILABLE');aiGuard(channel);const ownerTag=await DB.aiWorkspace.ownerTag(aiAccount);aiGuard(channel);const loaded=await DB.aiWorkspace.load(aiAccount);aiGuard(channel);aiRevision=loaded.revision;data={questions:{items:clean(Q)},explanations:{items:clean(X)},records:aiRecordExports(),snapshot:loaded.snapshot,revision:loaded.revision,ownerTag,cloudWritable:true};}else{if(aiRevision===null)throw Error('LOAD_FIRST');aiGuard(channel);const saved=await DB.aiWorkspace.save(aiAccount,m.snapshot,aiRevision);aiGuard(channel);aiRevision=saved.revision;data={revision:saved.revision,unchanged:saved.unchanged};}aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:true,data});if(m.type==='load')startWatchingAiRecords(channel);}catch(e){if(aiChannel===channel&&aiFrame){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:String(e?.code||e?.message||'AI_REQUEST_FAILED').slice(0,120)});}}finally{if(aiChannel===channel)aiBusy=false;}}catch{aiClose();}});
+function aiRecordExports(){
+ const prior=recTab;
+ try{
+  const exports=['real','mock'].map(tab=>{recTab=tab;return buildAiExport();});
+  aiRecordSummary=exports.map(data=>({sessions:data.sessions.length,last:data.sessions.at(-1)}));
+  return exports;
+ }finally{recTab=prior;}
+}
+function showAppliedRecords(counts){
+ if(!aiRecordSummary||!Array.isArray(counts)||counts.length!==2||counts.some(n=>!Number.isSafeInteger(n)||n<0))return;
+ const [national,mock]=aiRecordSummary;
+ const last=national.last;
+ const latest=last?' · 최근 국시 '+last.examRound+'회 '+last.period+'교시 '+last.correct+'/'+last.totalQuestions:'';
+ $('ai-host-status').textContent='국가고시 '+national.sessions+'회차 · 문항 응답 '+counts[0]+'건 | 모의시험 '+mock.sessions+'회차 · 문항 응답 '+counts[1]+'건'+latest;
+}
+window.addEventListener('message',async ev=>{const ep=aiEndpoint();if(!ep||!aiFrame||ev.origin!==ep.origin||ev.source!==aiFrame.contentWindow||!ev.data||ev.data.protocol!=='pt-ai-bridge-1')return;const m=ev.data,channel=aiChannel;try{aiGuard(channel);if(m.type==='ready'){aiReply({protocol:'pt-ai-bridge-1',type:'hello',channel});$('ai-host-status').textContent='AI 학습 연결됨 · 본인 기록 불러오는 중';return;}if(m.channel===channel&&m.type==='records-applied'){showAppliedRecords(m.counts);return;}if(m.channel===channel&&m.type==='records-failed'){$('ai-host-status').textContent='시험 기록을 AI 학습에 반영하지 못했습니다. 아래 연결 상태를 확인해 주세요.';return;}if(m.channel!==channel||!['load','save'].includes(m.type)||typeof m.requestId!=='string'||m.requestId.length>80)return;if(aiBusy){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:'BUSY'});return;}aiBusy=true;try{let data;if(m.type==='load'){if(!syncOK)throw Error('EXAM_SYNC_REQUIRED');if(!await ensureExpl())throw Error('EXPLANATIONS_UNAVAILABLE');aiGuard(channel);const ownerTag=await DB.aiWorkspace.ownerTag(aiAccount);aiGuard(channel);const loaded=await DB.aiWorkspace.load(aiAccount);aiGuard(channel);aiRevision=loaded.revision;data={questions:{items:clean(Q)},explanations:{items:clean(X)},records:aiRecordExports(),snapshot:loaded.snapshot,revision:loaded.revision,ownerTag,cloudWritable:true};}else{if(aiRevision===null)throw Error('LOAD_FIRST');aiGuard(channel);const saved=await DB.aiWorkspace.save(aiAccount,m.snapshot,aiRevision);aiGuard(channel);aiRevision=saved.revision;data={revision:saved.revision,unchanged:saved.unchanged};}aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:true,data});if(m.type==='load')startWatchingAiRecords(channel);}catch(e){if(aiChannel===channel&&aiFrame){aiReply({protocol:'pt-ai-bridge-1',type:'response',channel,requestId:m.requestId,ok:false,error:String(e?.code||e?.message||'AI_REQUEST_FAILED').slice(0,120)});}}finally{if(aiChannel===channel)aiBusy=false;}}catch{aiClose();}});
 
 if(curScreen==='s-home')aiHomeState();
 
